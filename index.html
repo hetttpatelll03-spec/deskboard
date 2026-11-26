@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Desk Board</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Desk Board">
+<meta name="theme-color" content="#111816">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: wall board — clock + tabs header, view area below; photo frame overlays everything */
+:root {
+  --bg: #eef2f0; --panel: #ffffff; --ink: #18231f; --muted: #5f6e68; --line: #d8e0dc;
+  --accent: #1f7a5c; --accent-ink: #ffffff; --accent-soft: #d9efe5;
+  --shift: #b8621a; --shift-soft: #fbe8d6; --due: #6b4bc4; --due-soft: #ebe4fb; --danger: #b3362f;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Manrope", "Helvetica Neue", system-ui, sans-serif;
+  --r: 14px; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #111816; --panel: #19221f; --ink: #e7eeeb; --muted: #95a59f; --line: #2a3632;
+  --accent: #4cc095; --accent-ink: #0d1a15; --accent-soft: #1d3a30;
+  --shift: #f0a35e; --shift-soft: #3b2a1a; --due: #b39bf2; --due-soft: #2c2445; --danger: #f07a72; color-scheme: dark } }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.app { height: 100%; display: flex; flex-direction: column; gap: 16px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.clock { font-family: var(--display); font-weight: 700; font-size: clamp(42px, 6.5vw, 72px); line-height: .9; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.date { font-family: var(--display); font-weight: 500; font-size: clamp(16px, 1.9vw, 21px); color: var(--muted); margin-top: 6px; }
+.right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+nav { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px; overflow-x: auto; max-width: 100%; }
+nav button { border: 0; background: none; border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 15px; color: var(--muted); white-space: nowrap; min-height: 40px; }
+nav button[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 9px 16px; font-weight: 600; font-size: 15px; min-height: 44px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.icon-btn { border: 0; background: transparent; color: var(--muted); width: 40px; height: 40px; border-radius: 10px; font-size: 20px; line-height: 1; flex: none; }
+.icon-btn:hover { background: var(--bg); }
+.icon-btn.del:hover { color: var(--danger); }
+
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view { flex: 1; min-height: 0; }
+.grid3 { height: 100%; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 16px; }
+@media (max-width: 1000px) { .grid3 { grid-template-columns: 1fr 1fr; height: auto; } .grid3 > :first-child { grid-column: 1 / -1; } .app { height: auto; min-height: 100%; } }
+@media (max-width: 640px) { .grid3 { grid-template-columns: 1fr; } .grid3 > .todo-panel { order: -1; } }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.panel h2 { font-family: var(--display); font-weight: 700; font-size: 22px; margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.panel h2 small, .eyebrow { font-family: var(--body); font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; }
+.panel h3 { margin: 6px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.note { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 0; }
+.note.warn { color: var(--danger); }
+.scroll { overflow-y: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; -webkit-overflow-scrolling: touch; }
+
+.day-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+.day-label:first-child { margin-top: 0; }
+.ev { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: start; padding: 9px 10px; border-radius: 10px; background: var(--bg); border-left: 4px solid var(--cal, var(--accent)); }
+.ev .t { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.ev .s { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ev .loc { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.ev.now { box-shadow: inset 0 0 0 2px var(--accent); }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; margin-right: 6px; vertical-align: 2px; }
+.tag.shift { background: var(--shift-soft); color: var(--shift); }
+.tag.due { background: var(--due-soft); color: var(--due); }
+
+.add { display: flex; gap: 8px; flex-wrap: wrap; }
+.add > input:not([type=time]):not([type=file]) { flex: 1 1 160px; min-width: 0; }
+input[type=text], input[type=url], input[type=number], input[type=time], input:not([type]) { font-size: 16px; padding: 10px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-height: 44px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 8px 4px; }
+.row + .row { border-top: 1px solid var(--line); }
+.check { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: transparent; display: grid; place-items: center; padding: 0; }
+.check svg { width: 16px; height: 16px; stroke: var(--accent-ink); stroke-width: 3; fill: none; opacity: 0; }
+.done .check, .check.on { background: var(--accent); border-color: var(--accent); }
+.done .check svg, .check.on svg { opacity: 1; }
+.row .txt { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.row.done .txt { color: var(--muted); text-decoration: line-through; }
+.who { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
+.meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.linkish { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 14px; padding: 6px 0; align-self: flex-start; min-height: 32px; }
+.progress { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; flex: none; }
+.progress i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.meals-today { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 15px; }
+.meals-today dt { color: var(--muted); font-weight: 600; }
+.meals-today dd { margin: 0; overflow-wrap: anywhere; }
+
+.pic { position: relative; flex: 1; min-height: 160px; border-radius: 10px; overflow: hidden; background: var(--bg); border: 0; padding: 0; width: 100%; }
+.pic img, .pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pic .hint { position: absolute; left: 10px; bottom: 10px; font-size: 12px; font-weight: 600; color: #fff; background: rgb(0 0 0 / .45); padding: 4px 8px; border-radius: 6px; }
+
+/* week */
+.week { height: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.week .panel { padding: 12px; gap: 8px; }
+.week .panel.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.week .ev { grid-template-columns: 1fr; gap: 2px; padding: 7px 8px; font-size: 14px; }
+@media (max-width: 1000px) { .week { grid-template-columns: 1fr 1fr; height: auto; } }
+@media (max-width: 640px) { .week { grid-template-columns: 1fr; } }
+
+/* tables */
+.table-wrap { overflow: auto; flex: 1; min-height: 0; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 640px; }
+th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+th { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+th.today, td.today { background: var(--accent-soft); }
+td input { width: 100%; min-height: 40px; }
+td.c { text-align: center; }
+.off { color: var(--line); }
+.days { display: flex; gap: 4px; flex-wrap: wrap; }
+.days button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); font-weight: 700; font-size: 13px; }
+.days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* photos */
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; overflow-y: auto; }
+.thumb { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--bg); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .badge { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 700; color: #fff; background: rgb(0 0 0 / .55); padding: 2px 6px; border-radius: 5px; }
+.thumb button { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); color: #fff; font-size: 16px; }
+
+/* dialog */
+.sheet { position: fixed; inset: 0; background: rgb(0 0 0 / .5); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.sheet .panel { width: min(620px, 100%); max-height: 88vh; overflow-y: auto; }
+.feed { display: flex; gap: 8px; align-items: center; }
+.feed span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* frame */
+.frame { position: fixed; inset: 0; z-index: 30; background: #000; overflow: hidden; }
+.frame .layer { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+.frame .layer.on { opacity: 1; }
+.frame .layer .bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(30px) brightness(.5); }
+.frame .layer .fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.frame .fclock { position: absolute; left: max(28px, env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); color: #fff; font-family: var(--display); font-weight: 700; font-size: clamp(34px, 5vw, 56px); text-shadow: 0 2px 16px rgb(0 0 0 / .6); font-variant-numeric: tabular-nums; }
+.frame .fclock small { display: block; font-size: .4em; font-weight: 500; opacity: .85; }
+.frame .msg { position: absolute; inset: 0; display: grid; place-items: center; color: #ddd; text-align: center; padding: 24px; font-size: 18px; }
+
+/* setup */
+.setup { max-width: 560px; margin: 8vh auto; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; z-index: 40; max-width: calc(100% - 32px); }
+@media (prefers-reduced-motion: reduce) { .frame .layer, .progress i { transition: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div><div class="clock" id="clock">--:--</div><div class="date" id="date"></div></div>
+    <div class="right">
+      <nav aria-label="Views" id="nav">
+        <button type="button" data-view="today" aria-current="page">Today</button>
+        <button type="button" data-view="week">Week</button>
+        <button type="button" data-view="meals">Meals</button>
+        <button type="button" data-view="chores">Chores</button>
+        <button type="button" data-view="photos">Photos</button>
+      </nav>
+      <button class="btn primary" id="frameBtn" type="button">Photo frame</button>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings">⚙︎</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TODAY -->
+    <section class="view" id="v-today">
+      <div class="grid3">
+        <div class="panel">
+          <h2>Coming up <small id="calMeta"></small></h2>
+          <p class="note" id="calNote">Loading calendars…</p>
+          <div class="scroll" id="agenda" style="flex:0 1 auto;max-height:58%"></div>
+          <button class="pic" id="pic" type="button" aria-label="Open photo frame" hidden><span class="hint">Tap for photo frame</span></button>
+        </div>
+        <div class="panel todo-panel">
+          <h2>To-do <small id="todoMeta"></small></h2>
+          <form class="add" id="todoForm" autocomplete="off">
+            <input id="todoText" placeholder="Something to do at your desk…" aria-label="New to-do" maxlength="300" enterkeyhint="done">
+            <button class="btn primary" type="submit">Add</button>
+          </form>
+          <p class="note" id="todoNote" hidden></p>
+          <div class="scroll" id="todoList"></div>
+          <button class="linkish" id="clearDone" type="button" hidden>Clear finished</button>
+        </div>
+        <div class="panel">
+          <h2>Today <small id="choreMeta"></small></h2>
+          <div class="progress" aria-hidden="true"><i id="choreBar"></i></div>
+          <div class="scroll" id="choreToday" style="flex:0 1 auto"></div>
+          <p class="note" id="choreNote" hidden>Nothing scheduled today. Add chores and habits in Chores.</p>
+          <h3>Meals</h3>
+          <dl class="meals-today" id="mealsToday"></dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- WEEK -->
+    <section class="view" id="v-week" hidden><div class="week" id="week"></div></section>
+
+    <!-- MEALS -->
+    <section class="view" id="v-meals" hidden>
+      <div class="panel" style="height:100%">
+        <h2>Meal plan <small>Next 7 days · changes save automatically</small></h2>
+        <div class="table-wrap"><table id="mealTable"></table></div>
+      </div>
+    </section>
+
+    <!-- CHORES -->
+    <section class="view" id="v-chores" hidden>
+      <div class="panel" style="height:100%">
+        <h2>Chore chart <small id="weekRange"></small></h2>
+        <div class="table-wrap"><table id="choreTable"></table></div>
+        <form class="add" id="choreForm" autocomplete="off">
+          <input id="choreName" placeholder="Chore or habit" aria-label="Chore name" maxlength="80">
+          <input id="choreWho" placeholder="Who (optional)" aria-label="Who" maxlength="40" style="flex:0 1 150px">
+          <input id="choreTime" type="time" aria-label="Time (optional)" style="flex:0 0 130px">
+          <div class="days" id="choreDays" role="group" aria-label="Days"></div>
+          <button class="btn primary" type="submit">Add chore</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- PHOTOS -->
+    <section class="view" id="v-photos" hidden>
+      <div class="panel" style="height:100%">
+        <h2>Photos &amp; videos <small id="photoMeta"></small></h2>
+        <div class="add">
+          <label class="btn primary" for="upload" style="display:inline-grid;place-items:center">Add photos or videos</label>
+          <input type="file" id="upload" accept="image/*,video/*" multiple hidden>
+          <p class="note" id="uploadNote" style="align-self:center">Or drop them into the <b>Desk Board › Photos</b> folder from the Google Drive app.</p>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- SETUP -->
+<div class="app" id="setup" hidden>
+  <div class="panel setup">
+    <h2>Connect Desk Board</h2>
+    <p class="note">Paste the web app address and key from your Google Apps Script. The easiest way is to open the link that <code>showLink</code> printed. It fills these in for you.</p>
+    <form id="setupForm" class="add" style="flex-direction:column">
+      <input id="setupUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" aria-label="Web app address" required>
+      <input id="setupKey" type="text" placeholder="Key" aria-label="Key" required autocapitalize="off" autocomplete="off">
+      <button class="btn primary" type="submit">Connect</button>
+      <p class="note warn" id="setupErr" hidden></p>
+    </form>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="sheet" id="settings" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="setH">
+    <h2 id="setH">Settings <button class="icon-btn" id="closeSettings" type="button" aria-label="Close">×</button></h2>
+    <h3>Photo frame</h3>
+    <div class="add">
+      <label for="slideMin" class="note" style="align-self:center">Change photo every</label>
+      <input id="slideMin" type="number" min="0.25" max="720" step="any" style="width:110px">
+      <span class="note" style="align-self:center">minutes</span>
+      <button class="btn small" id="saveSlide" type="button">Save</button>
+    </div>
+    <h3>Calendars</h3>
+    <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="useGoogle" style="width:22px;height:22px"> <span class="txt">Show my Google calendars</span></label>
+    <p class="note">Add an Apple (iCloud) or Outlook calendar with its share link:<br>
+      <b>Apple:</b> Calendar app › Calendars › ⓘ next to the calendar › turn on <i>Public Calendar</i> › Share Link.<br>
+      <b>Outlook:</b> outlook.com › Settings › Calendar › Shared calendars › Publish a calendar › copy the ICS link.</p>
+    <div id="feeds"></div>
+    <form class="add" id="feedForm" autocomplete="off">
+      <input id="feedName" placeholder="Name (e.g. Work shifts)" aria-label="Calendar name" maxlength="40" style="flex:0 1 180px">
+      <input id="feedUrl" placeholder="webcal://… or https://…ics" aria-label="Calendar link" autocapitalize="off">
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+    <p class="note" id="calProblems"></p>
+    <button class="btn small" id="refreshCal" type="button" style="align-self:flex-start">Refresh calendars now</button>
+    <h3>This device</h3>
+    <p class="note">Open this same link on your phone to add to-dos from anywhere. To connect a different backend, disconnect.</p>
+    <button class="btn small" id="disconnect" type="button" style="align-self:flex-start">Disconnect this device</button>
+  </div>
+</div>
+
+<!-- FRAME -->
+<div class="frame" id="frame" hidden role="button" tabindex="0" aria-label="Photo frame. Tap to go back.">
+  <div class="layer" id="layA"></div><div class="layer" id="layB"></div>
+  <div class="msg" id="frameMsg" hidden></div>
+  <div class="fclock" id="fclock"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, "0");
+  const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const fmtTime = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const DOW = ["S", "M", "T", "W", "T", "F", "S"];
+  const DOW_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const checkSvg = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 16 16"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", "M3 8.5l3 3 7-7"); s.appendChild(p); return s; };
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+  let toastTimer;
+  const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3500); };
+
+  /* ---------- connection ---------- */
+  function readConfig() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get("u") && h.get("k")) { const c = { url: h.get("u"), key: h.get("k") }; store.set("db-config", c); return c; }
+    return store.get("db-config");
+  }
+  let cfg = readConfig();
+
+  async function apiGet(action, extra = {}) {
+    const q = new URLSearchParams({ action, key: cfg.key, ...extra });
+    const r = await fetch(`${cfg.url}?${q}`, { redirect: "follow" });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    return j;
+  }
+  async function apiPost(body) {
+    const r = await fetch(cfg.url, { method: "POST", body: JSON.stringify({ key: cfg.key, ...body }), redirect: "follow" });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    return j;
+  }
+
+  /* ---------- state ---------- */
+  let S = store.get("db-state") || null;
+  let CAL = store.get("db-cal") || null;
+  let PHOTOS = store.get("db-photos") || [];
+  let view = "today", today = dayKey(new Date());
+  let pending = 0;
+
+  function setState(s) { if (!s) return; S = s; store.set("db-state", s); renderAll(); }
+  async function send(op, body, optimistic) {
+    if (optimistic && S) { optimistic(S); renderAll(); }
+    pending++;
+    try { const j = await apiPost({ op, ...body }); pending--; if (!pending) setState(j.state); }
+    catch (e) { pending--; toast(e.message === "bad_key" ? "This device isn't connected. Check Settings." : "Couldn't save. Check your connection."); refreshState(); }
+  }
+  async function refreshState() {
+    if (pending) return;
+    try { const j = await apiGet("state"); if (!pending) setState(j.state); }
+    catch (e) { if (e.message === "bad_key") showSetup("The key didn't match. Open the link from showLink again."); }
+  }
+  async function refreshCal(force) {
+    try { const j = await apiGet("calendar", force ? { refresh: "1" } : {}); CAL = j; store.set("db-cal", j); renderCalendar(); renderWeek(); }
+    catch (e) { $("calNote").hidden = false; $("calNote").className = "note warn"; $("calNote").textContent = CAL ? "Couldn't refresh calendars. Showing the last update." : "Couldn't load calendars yet."; }
+  }
+  async function refreshPhotos() {
+    try { const j = await apiGet("photos"); PHOTOS = j.photos || []; store.set("db-photos", PHOTOS); renderThumbs(); startPic(); }
+    catch (_) {}
+  }
+
+  /* ---------- clock ---------- */
+  function tick() {
+    const now = new Date();
+    const t = fmtTime(now), d = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+    $("clock").textContent = t; $("date").textContent = d;
+    $("fclock").replaceChildren(document.createTextNode(t), el("small", null, d));
+    const k = dayKey(now);
+    if (k !== today) { today = k; renderAll(); refreshCal(); }
+    else renderCalendar();
+  }
+
+  /* ---------- calendar ---------- */
+  function classify(title) {
+    const s = title.toLowerCase();
+    if (/\bshift\b|\bwork\b|clock[- ]?in/.test(s)) return "shift";
+    if (/assignment|\bdue\b|homework|\bquiz\b|\bexam\b|midterm|\bfinal\b|project|lab report|essay|submission|deadline/.test(s)) return "due";
+    return null;
+  }
+  function eventsParsed() {
+    if (!CAL || !Array.isArray(CAL.events)) return [];
+    return CAL.events.map((e) => {
+      let start, end;
+      if (e.allDay) { const a = e.start.split("-").map(Number), b = (e.end || e.start).split("-").map(Number); start = new Date(a[0], a[1] - 1, a[2]); end = new Date(b[0], b[1] - 1, b[2]); if (end <= start) end = addDays(start, 1); }
+      else { start = new Date(e.start); end = new Date(e.end || e.start); }
+      const src = (CAL.sources || [])[e.src] || {};
+      const title = String(e.title || "(No title)");
+      return { title, loc: String(e.loc || ""), allDay: !!e.allDay, start, end, color: src.color, srcName: src.name, kind: classify(title) };
+    }).filter((e) => !isNaN(e.start)).sort((a, b) => a.start - b.start || (b.allDay - a.allDay));
+  }
+  function evRow(e, compact) {
+    const now = new Date();
+    const row = el("div", "ev" + (!e.allDay && e.start <= now && e.end > now ? " now" : ""));
+    if (e.color && /^#[0-9a-f]{3,8}$/i.test(e.color)) row.style.setProperty("--cal", e.color);
+    row.appendChild(el("div", "t", e.allDay ? "All day" : fmtTime(e.start)));
+    const body = el("div"), s = el("div", "s");
+    if (e.kind) s.appendChild(el("span", "tag " + e.kind, e.kind === "shift" ? "Shift" : "Due"));
+    s.appendChild(document.createTextNode(e.title));
+    body.appendChild(s);
+    const sub = [];
+    if (!e.allDay && !compact) sub.push("until " + fmtTime(e.end));
+    if (e.loc && !compact) sub.push(e.loc);
+    if (sub.length) body.appendChild(el("div", "loc", sub.join(" · ")));
+    row.appendChild(body);
+    return row;
+  }
+  function renderCalendar() {
+    const list = $("agenda"), note = $("calNote");
+    if (!CAL) return;
+    const now = new Date(), t0 = startOfDay(now), horizon = addDays(t0, 7);
+    const evs = eventsParsed().filter((e) => e.end > now && e.start < horizon);
+    list.replaceChildren();
+    const probs = (CAL.problems || []).length;
+    note.className = "note" + (probs ? " warn" : "");
+    note.hidden = evs.length > 0 && !probs;
+    note.textContent = probs ? `Couldn't read: ${CAL.problems.join("; ")}` : (evs.length ? "" : "Nothing on your calendars for the next 7 days.");
+    let last = "";
+    for (const e of evs) {
+      const sd = e.start < t0 ? t0 : e.start, k = dayKey(sd);
+      if (k !== last) {
+        last = k;
+        const diff = Math.round((startOfDay(sd) - t0) / 864e5);
+        list.appendChild(el("div", "day-label", diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : sd.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })));
+      }
+      list.appendChild(evRow(e));
+    }
+    $("calMeta").textContent = CAL.fetchedAt ? "Updated " + fmtTime(new Date(CAL.fetchedAt)) : "";
+  }
+  function renderWeek() {
+    const box = $("week"); box.replaceChildren();
+    const t0 = startOfDay(new Date()), evs = eventsParsed();
+    for (let i = 0; i < 7; i++) {
+      const d0 = addDays(t0, i), d1 = addDays(d0, 1);
+      const p = el("div", "panel" + (i === 0 ? " today" : ""));
+      const h = el("h2"); h.style.fontSize = "18px";
+      h.append(document.createTextNode(i === 0 ? "Today" : d0.toLocaleDateString([], { weekday: "short" })), el("small", null, d0.toLocaleDateString([], { month: "short", day: "numeric" })));
+      p.appendChild(h);
+      const sc = el("div", "scroll");
+      const dayEvs = evs.filter((e) => e.start < d1 && e.end > d0);
+      if (!dayEvs.length) sc.appendChild(el("p", "note", "Free"));
+      for (const e of dayEvs) sc.appendChild(evRow(e, true));
+      const meals = S && S.meals && S.meals[dayKey(d0)];
+      if (meals && meals.d) sc.appendChild(el("p", "note", "Dinner: " + meals.d));
+      p.appendChild(sc); box.appendChild(p);
+    }
+  }
+
+  /* ---------- to-dos ---------- */
+  function renderTodos() {
+    const list = $("todoList"); list.replaceChildren();
+    const todos = (S && S.todos) || [];
+    const open = todos.filter((t) => !t.done).sort((a, b) => b.createdAt - a.createdAt);
+    const done = todos.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+    $("todoMeta").textContent = open.length ? `${open.length} open` : "";
+    $("clearDone").hidden = !done.length;
+    $("todoNote").hidden = todos.length > 0;
+    $("todoNote").textContent = "Nothing waiting. Add things from your phone whenever you think of them.";
+    for (const t of [...open, ...done]) {
+      const row = el("div", "row" + (t.done ? " done" : ""));
+      const c = el("button", "check"); c.type = "button"; c.setAttribute("aria-label", (t.done ? "Mark not done: " : "Mark done: ") + t.text); c.appendChild(checkSvg());
+      c.onclick = () => send("toggleTodo", { id: t.id, done: !t.done }, (s) => { const x = s.todos.find((y) => y.id === t.id); if (x) { x.done = !t.done; x.doneAt = x.done ? Date.now() : null; } });
+      const txt = el("div", "txt", t.text);
+      if (t.who) txt.appendChild(el("span", "who", t.who));
+      const del = el("button", "icon-btn del", "×"); del.type = "button"; del.setAttribute("aria-label", "Delete: " + t.text);
+      del.onclick = () => send("deleteTodo", { id: t.id }, (s) => { s.todos = s.todos.filter((y) => y.id !== t.id); });
+      row.append(c, txt, del); list.appendChild(row);
+    }
+  }
+  $("todoForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("todoText").value.trim(); if (!text) return;
+    $("todoText").value = "";
+    const id = Math.random().toString(36).slice(2, 10);
+    send("addTodo", { id, text }, (s) => s.todos.push({ id, text, done: false, createdAt: Date.now() }));
+  });
+  $("clearDone").onclick = () => send("clearDone", {}, (s) => { s.todos = s.todos.filter((t) => !t.done); });
+
+  /* ---------- chores ---------- */
+  const isDone = (date, id) => !!(S && S.choreDone && S.choreDone[date] && S.choreDone[date][id]);
+  const toggleChore = (date, id) => {
+    const done = !isDone(date, id);
+    send("toggleChore", { date, id, done }, (s) => { s.choreDone = s.choreDone || {}; const d = s.choreDone[date] = s.choreDone[date] || {}; if (done) d[id] = true; else delete d[id]; });
+  };
+  const timeLabel = (hhmm) => { if (!hhmm) return ""; const [h, m] = hhmm.split(":").map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return fmtTime(d); };
+  function renderChoresToday() {
+    const list = $("choreToday"); list.replaceChildren();
+    const dow = new Date().getDay();
+    const items = ((S && S.chores) || []).filter((c) => (c.days || []).includes(dow)).sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+    const doneN = items.filter((c) => isDone(today, c.id)).length;
+    $("choreMeta").textContent = items.length ? `${doneN} of ${items.length} done` : "";
+    $("choreBar").style.width = items.length ? `${(doneN / items.length) * 100}%` : "0";
+    $("choreNote").hidden = items.length > 0;
+    for (const c of items) {
+      const on = isDone(today, c.id);
+      const row = el("div", "row" + (on ? " done" : ""));
+      const b = el("button", "check"); b.type = "button"; b.setAttribute("aria-label", (on ? "Undo: " : "Done: ") + c.name); b.appendChild(checkSvg());
+      b.onclick = () => toggleChore(today, c.id);
+      const txt = el("div", "txt", c.name); if (c.who) txt.appendChild(el("span", "who", c.who));
+      row.append(b, txt);
+      if (c.time) row.appendChild(el("span", "meta", timeLabel(c.time)));
+      list.appendChild(row);
+    }
+    const dl = $("mealsToday"); dl.replaceChildren();
+    const m = (S && S.meals && S.meals[today]) || {};
+    for (const [k, label] of [["b", "Breakfast"], ["l", "Lunch"], ["d", "Dinner"]]) { dl.append(el("dt", null, label), el("dd", null, m[k] || "—")); }
+  }
+  function weekDates() { const t = startOfDay(new Date()); const mon = addDays(t, -((t.getDay() + 6) % 7)); return [...Array(7)].map((_, i) => addDays(mon, i)); }
+  function renderChoreTable() {
+    const tbl = $("choreTable"); tbl.replaceChildren();
+    const dates = weekDates();
+    $("weekRange").textContent = `${dates[0].toLocaleDateString([], { month: "short", day: "numeric" })} – ${dates[6].toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    const head = el("tr"); head.appendChild(el("th", null, "Chore"));
+    for (const d of dates) { const th = el("th", dayKey(d) === today ? "today" : null, d.toLocaleDateString([], { weekday: "short" })); th.style.textAlign = "center"; head.appendChild(th); }
+    head.appendChild(el("th")); tbl.appendChild(head);
+    const chores = ((S && S.chores) || []).slice().sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+    if (!chores.length) { const tr = el("tr"); const td = el("td", "note", "No chores yet. Add one below."); td.colSpan = 9; tr.appendChild(td); tbl.appendChild(tr); }
+    for (const c of chores) {
+      const tr = el("tr");
+      const name = el("td"); name.appendChild(el("span", null, c.name)); if (c.who) name.appendChild(el("span", "who", c.who)); if (c.time) name.appendChild(el("div", "meta", timeLabel(c.time)));
+      tr.appendChild(name);
+      for (const d of dates) {
+        const k = dayKey(d), td = el("td", "c" + (k === today ? " today" : ""));
+        if ((c.days || []).includes(d.getDay())) {
+          const on = isDone(k, c.id);
+          const b = el("button", "check" + (on ? " on" : "")); b.type = "button"; b.style.margin = "auto";
+          b.setAttribute("aria-label", `${c.name}, ${DOW_LONG[d.getDay()]}: ${on ? "done" : "not done"}`); b.appendChild(checkSvg());
+          b.onclick = () => toggleChore(k, c.id);
+          td.appendChild(b);
+        } else td.appendChild(el("span", "off", "·"));
+        tr.appendChild(td);
+      }
+      const del = el("button", "icon-btn del", "×"); del.type = "button"; del.setAttribute("aria-label", "Delete chore: " + c.name);
+      del.onclick = () => send("deleteChore", { id: c.id }, (s) => { s.chores = s.chores.filter((x) => x.id !== c.id); });
+      const td = el("td"); td.appendChild(del); tr.appendChild(td);
+      tbl.appendChild(tr);
+    }
+  }
+  const pickedDays = new Set([0, 1, 2, 3, 4, 5, 6]);
+  (function buildDayPicker() {
+    const box = $("choreDays");
+    [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
+      const b = el("button", null, DOW[d]); b.type = "button"; b.setAttribute("aria-label", DOW_LONG[d]); b.setAttribute("aria-pressed", "true");
+      b.onclick = () => { if (pickedDays.has(d)) pickedDays.delete(d); else pickedDays.add(d); b.setAttribute("aria-pressed", String(pickedDays.has(d))); };
+      box.appendChild(b);
+    });
+  })();
+  $("choreForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("choreName").value.trim(); if (!name) return;
+    if (!pickedDays.size) { toast("Pick at least one day."); return; }
+    const c = { id: Math.random().toString(36).slice(2, 10), name, who: $("choreWho").value.trim(), time: $("choreTime").value || "", days: [...pickedDays].sort() };
+    $("choreName").value = ""; $("choreWho").value = ""; $("choreTime").value = "";
+    send("saveChore", c, (s) => s.chores.push(c));
+  });
+
+  /* ---------- meals ---------- */
+  function renderMealTable() {
+    const tbl = $("mealTable");
+    if (tbl.contains(document.activeElement)) return; // don't wipe what someone is typing
+    tbl.replaceChildren();
+    const head = el("tr"); for (const h of ["Day", "Breakfast", "Lunch", "Dinner"]) head.appendChild(el("th", null, h)); tbl.appendChild(head);
+    const t0 = startOfDay(new Date());
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(t0, i), k = dayKey(d), tr = el("tr");
+      const th = el("th", i === 0 ? "today" : null, i === 0 ? "Today" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }));
+      tr.appendChild(th);
+      for (const slot of ["b", "l", "d"]) {
+        const td = el("td", i === 0 ? "today" : null), inp = el("input");
+        inp.type = "text"; inp.maxLength = 120; inp.value = (S && S.meals && S.meals[k] && S.meals[k][slot]) || "";
+        inp.setAttribute("aria-label", `${th.textContent} ${({ b: "breakfast", l: "lunch", d: "dinner" })[slot]}`);
+        inp.addEventListener("change", () => send("setMeal", { date: k, slot, text: inp.value }, (s) => { s.meals = s.meals || {}; const m = s.meals[k] = s.meals[k] || {}; if (inp.value.trim()) m[slot] = inp.value.trim(); else delete m[slot]; }));
+        td.appendChild(inp); tr.appendChild(td);
+      }
+      tbl.appendChild(tr);
+    }
+  }
+
+  /* ---------- photos ---------- */
+  const mediaCache = new Map(); // key -> objectURL
+  async function media(id, w) {
+    const k = id + "@" + w;
+    if (mediaCache.has(k)) return mediaCache.get(k);
+    const j = await apiGet("photo", { id, w: String(w) });
+    const bin = atob(j.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: j.mime }));
+    mediaCache.set(k, url);
+    if (mediaCache.size > 40) { const first = mediaCache.keys().next().value; URL.revokeObjectURL(mediaCache.get(first)); mediaCache.delete(first); }
+    return url;
+  }
+  const isVideo = (p) => /^video\//.test(p.mime);
+  function mediaEl(p, url, cls) {
+    if (isVideo(p)) { const v = el("video", cls); v.src = url; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.play().catch(() => {}); return v; }
+    const i = el("img", cls); i.src = url; i.alt = ""; return i;
+  }
+  function renderThumbs() {
+    const box = $("thumbs"); box.replaceChildren();
+    $("photoMeta").textContent = PHOTOS.length ? `${PHOTOS.length} in the frame` : "";
+    if (!PHOTOS.length) { box.appendChild(el("p", "note", "No photos yet.")); return; }
+    const queue = [];
+    for (const p of PHOTOS) {
+      const t = el("div", "thumb");
+      if (isVideo(p)) t.appendChild(el("span", "badge", "Video"));
+      const del = el("button", null, "×"); del.type = "button"; del.setAttribute("aria-label", "Remove " + p.name);
+      del.onclick = async () => { try { const j = await apiPost({ op: "deletePhoto", id: p.id }); PHOTOS = j.photos; store.set("db-photos", PHOTOS); renderThumbs(); toast("Removed. It's in your Google Drive trash for 30 days."); } catch (_) { toast("Couldn't remove it."); } };
+      t.appendChild(del);
+      box.appendChild(t);
+      if (!isVideo(p)) queue.push([p, t]);
+    }
+    // load thumbnails three at a time
+    let i = 0;
+    const next = async () => { while (i < queue.length) { const [p, t] = queue[i++]; try { const u = await media(p.id, 400); t.prepend(mediaEl(p, u)); } catch (_) {} } };
+    next(); next(); next();
+  }
+  async function shrinkImage(file) {
+    if (!/^image\/(jpeg|png|heic|heif|webp)$/.test(file.type) && !/\.(heic|heif)$/i.test(file.name)) return file;
+    try {
+      const bmp = await createImageBitmap(file);
+      const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+      return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+    } catch (_) { return file; }
+  }
+  const toB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+  $("upload").addEventListener("change", async (e) => {
+    const files = [...e.target.files]; e.target.value = "";
+    let ok = 0;
+    for (const f0 of files) {
+      $("uploadNote").textContent = `Uploading ${ok + 1} of ${files.length}…`;
+      try {
+        const f = /^image\//.test(f0.type) ? await shrinkImage(f0) : f0;
+        if (f.size > 38 * 1024 * 1024) { toast(`${f0.name} is too big (over 38 MB). Add it with the Google Drive app instead.`); continue; }
+        const j = await apiPost({ op: "uploadPhoto", name: f.name, mime: f.type || "image/jpeg", data: await toB64(f) });
+        PHOTOS = j.photos; ok++;
+      } catch (_) { toast(`Couldn't upload ${f0.name}.`); }
+    }
+    store.set("db-photos", PHOTOS); renderThumbs(); startPic();
+    $("uploadNote").textContent = ok ? `Added ${ok}.` : "Or drop them into the Desk Board › Photos folder from the Google Drive app.";
+  });
+
+  /* rotating photo on the Today view */
+  let picTimer = null, picIdx = 0;
+  const slideMs = () => Math.max(15000, ((S && S.settings && S.settings.slideMinutes) || 45) * 60000);
+  async function showPic() {
+    const imgs = PHOTOS.filter((p) => !isVideo(p));
+    $("pic").hidden = !imgs.length; if (!imgs.length) return;
+    const p = imgs[picIdx++ % imgs.length];
+    try { const u = await media(p.id, 1200); const box = $("pic"); box.querySelectorAll("img,video").forEach((n) => n.remove()); box.prepend(mediaEl(p, u)); } catch (_) {}
+  }
+  function startPic() { clearInterval(picTimer); picIdx = Math.floor(Math.random() * 1000); showPic(); picTimer = setInterval(showPic, slideMs()); }
+  $("pic").onclick = () => enterFrame();
+
+  /* ---------- photo frame ---------- */
+  let frameTimer = null, frameOrder = [], frameIdx = 0, front = "A";
+  async function frameNext() {
+    if (!PHOTOS.length) { $("frameMsg").hidden = false; $("frameMsg").textContent = "No photos yet. Tap to go back, then add some in Photos."; return; }
+    if (frameIdx >= frameOrder.length) { frameOrder = PHOTOS.map((_, i) => i).sort(() => Math.random() - 0.5); frameIdx = 0; }
+    const p = PHOTOS[frameOrder[frameIdx++]];
+    if (!p) return;
+    try {
+      const w = Math.round(Math.max(screen.width, screen.height) * Math.min(2, devicePixelRatio || 1));
+      const u = await media(p.id, w);
+      const next = front === "A" ? "B" : "A", lay = $("lay" + next);
+      lay.replaceChildren();
+      if (!isVideo(p)) lay.appendChild(mediaEl(p, u, "bg"));
+      lay.appendChild(mediaEl(p, u, "fg"));
+      $("frameMsg").hidden = true;
+      requestAnimationFrame(() => { lay.classList.add("on"); $("lay" + front).classList.remove("on"); const old = $("lay" + front); setTimeout(() => { if (!old.classList.contains("on")) old.replaceChildren(); }, 2000); front = next; });
+    } catch (_) { $("frameMsg").hidden = false; $("frameMsg").textContent = "A photo couldn't load. Trying the next one soon."; }
+  }
+  function enterFrame() {
+    $("frame").hidden = false; $("frame").focus();
+    frameOrder = []; frameNext();
+    clearInterval(frameTimer); frameTimer = setInterval(frameNext, slideMs());
+    const el2 = document.documentElement; if (el2.requestFullscreen) el2.requestFullscreen().catch(() => {});
+  }
+  function exitFrame() { $("frame").hidden = true; clearInterval(frameTimer); $("layA").replaceChildren(); $("layB").replaceChildren(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  $("frameBtn").onclick = enterFrame;
+  $("frame").addEventListener("click", exitFrame);
+  $("frame").addEventListener("keydown", (e) => { if (["Escape", "Enter", " "].includes(e.key)) exitFrame(); });
+
+  /* ---------- settings ---------- */
+  function renderSettings() {
+    $("slideMin").value = (S && S.settings && S.settings.slideMinutes) || 45;
+    $("useGoogle").checked = !(S && S.settings && S.settings.googleCalendars === false);
+    const box = $("feeds"); box.replaceChildren();
+    for (const [i, f] of ((S && S.feeds) || []).entries()) {
+      const row = el("div", "feed"); row.appendChild(el("span", null, `${f.name} — ${f.url.replace(/^https:\/\//, "")}`));
+      const del = el("button", "icon-btn del", "×"); del.type = "button"; del.setAttribute("aria-label", "Remove " + f.name);
+      del.onclick = () => saveFeeds(S.feeds.filter((_, j) => j !== i));
+      row.appendChild(del); box.appendChild(row);
+    }
+    $("calProblems").textContent = CAL && CAL.problems && CAL.problems.length ? "Problems: " + CAL.problems.join("; ") : "";
+    $("calProblems").className = "note warn";
+  }
+  async function saveFeeds(feeds) { await send("setFeeds", { feeds }, (s) => { s.feeds = feeds; }); renderSettings(); refreshCal(true); }
+  $("feedForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const url = $("feedUrl").value.trim().replace(/^webcals?:\/\//i, "https://"); if (!/^https:\/\//i.test(url)) { toast("Paste a link that starts with webcal:// or https://"); return; }
+    const name = $("feedName").value.trim() || "Calendar";
+    $("feedUrl").value = ""; $("feedName").value = "";
+    saveFeeds([...((S && S.feeds) || []), { name, url }]);
+  });
+  $("saveSlide").onclick = () => { const m = Number($("slideMin").value); if (!(m >= 0.25 && m <= 720)) { toast("Use a number from 0.25 to 720."); return; } send("setSettings", { slideMinutes: m }, (s) => { s.settings.slideMinutes = m; }).then(() => { startPic(); toast("Saved."); }); };
+  $("useGoogle").onchange = () => { const v = $("useGoogle").checked; send("setSettings", { googleCalendars: v }, (s) => { s.settings.googleCalendars = v; }).then(() => refreshCal(true)); };
+  $("refreshCal").onclick = () => { refreshCal(true).then(() => { renderSettings(); toast("Calendars refreshed."); }); };
+  $("settingsBtn").onclick = () => { renderSettings(); $("settings").hidden = false; };
+  $("closeSettings").onclick = () => ($("settings").hidden = true);
+  $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
+  $("disconnect").onclick = () => { try { localStorage.clear(); } catch (_) {} location.hash = ""; location.reload(); };
+
+  /* ---------- navigation ---------- */
+  function setView(v) {
+    view = v;
+    for (const b of $("nav").querySelectorAll("button")) b.setAttribute("aria-current", b.dataset.view === v ? "page" : "false");
+    for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
+    renderAll();
+    if (v === "photos") refreshPhotos();
+  }
+  $("nav").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) setView(b.dataset.view); });
+
+  function renderAll() {
+    if (!S) return;
+    renderTodos(); renderChoresToday(); renderCalendar();
+    if (view === "week") renderWeek();
+    if (view === "chores") renderChoreTable();
+    if (view === "meals") renderMealTable();
+  }
+
+  /* ---------- setup screen ---------- */
+  function showSetup(err) {
+    $("app").hidden = true; $("setup").hidden = false;
+    if (cfg) { $("setupUrl").value = cfg.url || ""; $("setupKey").value = cfg.key || ""; }
+    $("setupErr").hidden = !err; $("setupErr").textContent = err || "";
+  }
+  $("setupForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    cfg = { url: $("setupUrl").value.trim(), key: $("setupKey").value.trim() };
+    try { await apiGet("ping"); store.set("db-config", cfg); location.hash = `u=${encodeURIComponent(cfg.url)}&k=${cfg.key}`; start(); }
+    catch (err) { $("setupErr").hidden = false; $("setupErr").textContent = err.message === "bad_key" ? "That key doesn't match." : "Couldn't reach the web app. Check the address and that it's deployed for Anyone."; }
+  });
+
+  /* keep the screen awake */
+  let wake = null;
+  async function keepAwake() { try { if ("wakeLock" in navigator && document.visibilityState === "visible") wake = await navigator.wakeLock.request("screen"); } catch (_) {} }
+
+  /* ---------- boot ---------- */
+  function start() {
+    $("setup").hidden = true; $("app").hidden = false;
+    tick(); renderAll(); renderCalendar();
+    refreshState(); refreshCal(); refreshPhotos();
+    setInterval(tick, 20000);
+    setInterval(refreshState, 30000);
+    setInterval(() => refreshCal(), 5 * 60000);
+    setInterval(refreshPhotos, 10 * 60000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshState(); refreshCal(); keepAwake(); } });
+    keepAwake();
+  }
+  if (cfg && cfg.url && cfg.key) start(); else showSetup();
+})();
+</script>
+</body>
+</html>
