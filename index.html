@@ -215,13 +215,15 @@ td.c { text-align: center; }
     <section class="view" id="v-chores" hidden>
       <div class="panel" style="height:100%">
         <h2>Chore chart <small id="weekRange"></small></h2>
+        <p class="note">Tap a chore's name to change it. Chores scheduled for today show on the Today screen.</p>
         <div class="table-wrap"><table id="choreTable"></table></div>
         <form class="add" id="choreForm" autocomplete="off">
           <input id="choreName" placeholder="Chore or habit" aria-label="Chore name" maxlength="80">
           <input id="choreWho" placeholder="Who (optional)" aria-label="Who" maxlength="40" style="flex:0 1 150px">
           <input id="choreTime" type="time" aria-label="Time (optional)" style="flex:0 0 130px">
           <div class="days" id="choreDays" role="group" aria-label="Days"></div>
-          <button class="btn primary" type="submit">Add chore</button>
+          <button class="btn primary" type="submit" id="choreSubmit">Add chore</button>
+          <button class="btn" type="button" id="choreCancel" hidden>Cancel</button>
         </form>
       </div>
     </section>
@@ -509,6 +511,7 @@ td.c { text-align: center; }
       const b = el("button", "check"); b.type = "button"; b.setAttribute("aria-label", (on ? "Undo: " : "Done: ") + c.name); b.appendChild(checkSvg());
       b.onclick = () => toggleChore(today, c.id);
       const txt = el("div", "txt", c.name); if (c.who) txt.appendChild(el("span", "who", c.who));
+      txt.style.cursor = "pointer"; txt.title = "Edit in Chores"; txt.onclick = () => { setView("chores"); editChore(c); };
       row.append(b, txt);
       if (c.time) row.appendChild(el("span", "meta", timeLabel(c.time)));
       list.appendChild(row);
@@ -529,7 +532,10 @@ td.c { text-align: center; }
     if (!chores.length) { const tr = el("tr"); const td = el("td", "note", "No chores yet. Add one below."); td.colSpan = 9; tr.appendChild(td); tbl.appendChild(tr); }
     for (const c of chores) {
       const tr = el("tr");
-      const name = el("td"); name.appendChild(el("span", null, c.name)); if (c.who) name.appendChild(el("span", "who", c.who)); if (c.time) name.appendChild(el("div", "meta", timeLabel(c.time)));
+      const name = el("td");
+      const nb = el("button", "linkish", c.name); nb.type = "button"; nb.style.cssText = "color:inherit;font-weight:600;padding:0;text-align:left";
+      nb.setAttribute("aria-label", "Edit " + c.name); nb.onclick = () => editChore(c);
+      name.appendChild(nb); if (c.who) name.appendChild(el("span", "who", c.who)); if (c.time) name.appendChild(el("div", "meta", timeLabel(c.time)));
       tr.appendChild(name);
       for (const d of dates) {
         const k = dayKey(d), td = el("td", "c" + (k === today ? " today" : ""));
@@ -549,21 +555,41 @@ td.c { text-align: center; }
     }
   }
   const pickedDays = new Set([0, 1, 2, 3, 4, 5, 6]);
+  const dayBtns = {};
+  let editingChore = null;
+  function setPicked(days) { pickedDays.clear(); days.forEach((d) => pickedDays.add(d)); for (const d in dayBtns) dayBtns[d].setAttribute("aria-pressed", String(pickedDays.has(Number(d)))); }
+  function editChore(c) {
+    editingChore = c.id;
+    $("choreName").value = c.name; $("choreWho").value = c.who || ""; $("choreTime").value = c.time || "";
+    setPicked(c.days || []);
+    $("choreSubmit").textContent = "Save changes"; $("choreCancel").hidden = false;
+    $("choreName").focus();
+  }
+  function resetChoreForm() {
+    editingChore = null;
+    $("choreName").value = ""; $("choreWho").value = ""; $("choreTime").value = "";
+    setPicked([0, 1, 2, 3, 4, 5, 6]);
+    $("choreSubmit").textContent = "Add chore"; $("choreCancel").hidden = true;
+  }
   (function buildDayPicker() {
     const box = $("choreDays");
     [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
       const b = el("button", null, DOW[d]); b.type = "button"; b.setAttribute("aria-label", DOW_LONG[d]); b.setAttribute("aria-pressed", "true");
+      dayBtns[d] = b;
       b.onclick = () => { if (pickedDays.has(d)) pickedDays.delete(d); else pickedDays.add(d); b.setAttribute("aria-pressed", String(pickedDays.has(d))); };
       box.appendChild(b);
     });
   })();
+  $("choreCancel").onclick = resetChoreForm;
   $("choreForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("choreName").value.trim(); if (!name) return;
     if (!pickedDays.size) { toast("Pick at least one day."); return; }
-    const c = { id: Math.random().toString(36).slice(2, 10), name, who: $("choreWho").value.trim(), time: $("choreTime").value || "", days: [...pickedDays].sort() };
-    $("choreName").value = ""; $("choreWho").value = ""; $("choreTime").value = "";
-    send("saveChore", c, (s) => s.chores.push(c));
+    const c = { id: editingChore || Math.random().toString(36).slice(2, 10), name, who: $("choreWho").value.trim(), time: $("choreTime").value || "", days: [...pickedDays].sort() };
+    const wasEditing = !!editingChore;
+    resetChoreForm();
+    send("saveChore", c, (s) => { const i = s.chores.findIndex((x) => x.id === c.id); if (i >= 0) s.chores[i] = c; else s.chores.push(c); });
+    if (wasEditing) toast("Saved.");
   });
 
   /* ---------- meals ---------- */
