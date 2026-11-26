@@ -318,16 +318,28 @@ td.c { text-align: center; }
   }
   let cfg = readConfig();
 
+  /* Apps Script answers with JSON; anything else means the address is wrong (e.g. the /dev test address) */
+  async function readJson(r) {
+    const text = await r.text();
+    try { return JSON.parse(text); }
+    catch (_) { throw new Error(/\/dev(\?|$)/.test(cfg.url) ? "dev_url" : "not_json"); }
+  }
+  const explain = (e) => ({
+    dev_url: "Your link uses the Apps Script test address (ending in /dev). Use the Web app address that ends in /exec.",
+    not_json: "The Apps Script address didn't answer. Check it's deployed as a Web app with access for Anyone.",
+    bad_key: "The key doesn't match. Open the link from showLink again."
+  })[e && e.message] || ("Couldn't reach your Apps Script" + (e && e.message && e.message !== "Failed to fetch" && e.message !== "Load failed" ? ": " + e.message : ". Check your internet connection."));
+
   async function apiGet(action, extra = {}) {
     const q = new URLSearchParams({ action, key: cfg.key, ...extra });
     const r = await fetch(`${cfg.url}?${q}`, { redirect: "follow" });
-    const j = await r.json();
+    const j = await readJson(r);
     if (j.error) throw new Error(j.error);
     return j;
   }
   async function apiPost(body) {
     const r = await fetch(cfg.url, { method: "POST", body: JSON.stringify({ key: cfg.key, ...body }), redirect: "follow" });
-    const j = await r.json();
+    const j = await readJson(r);
     if (j.error) throw new Error(j.error);
     return j;
   }
@@ -344,16 +356,16 @@ td.c { text-align: center; }
     if (optimistic && S) { optimistic(S); renderAll(); }
     pending++;
     try { const j = await apiPost({ op, ...body }); pending--; if (!pending) setState(j.state); }
-    catch (e) { pending--; toast(e.message === "bad_key" ? "This device isn't connected. Check Settings." : "Couldn't save. Check your connection."); refreshState(); }
+    catch (e) { pending--; toast("Couldn't save. " + explain(e)); refreshState(); }
   }
   async function refreshState() {
     if (pending) return;
     try { const j = await apiGet("state"); if (!pending) setState(j.state); }
-    catch (e) { if (e.message === "bad_key") showSetup("The key didn't match. Open the link from showLink again."); }
+    catch (e) { if (e.message === "bad_key" || e.message === "dev_url") showSetup(explain(e)); else toast(explain(e)); }
   }
   async function refreshCal(force) {
     try { const j = await apiGet("calendar", force ? { refresh: "1" } : {}); CAL = j; store.set("db-cal", j); renderCalendar(); renderWeek(); }
-    catch (e) { $("calNote").hidden = false; $("calNote").className = "note warn"; $("calNote").textContent = CAL ? "Couldn't refresh calendars. Showing the last update." : "Couldn't load calendars yet."; }
+    catch (e) { $("calNote").hidden = false; $("calNote").className = "note warn"; $("calNote").textContent = (CAL ? "Couldn't refresh calendars (showing the last update). " : "") + explain(e); }
   }
   async function refreshPhotos() {
     try { const j = await apiGet("photos"); PHOTOS = j.photos || []; store.set("db-photos", PHOTOS); renderThumbs(); startPic(); }
@@ -740,7 +752,7 @@ td.c { text-align: center; }
     e.preventDefault();
     cfg = { url: $("setupUrl").value.trim(), key: $("setupKey").value.trim() };
     try { await apiGet("ping"); store.set("db-config", cfg); location.hash = `u=${encodeURIComponent(cfg.url)}&k=${cfg.key}`; start(); }
-    catch (err) { $("setupErr").hidden = false; $("setupErr").textContent = err.message === "bad_key" ? "That key doesn't match." : "Couldn't reach the web app. Check the address and that it's deployed for Anyone."; }
+    catch (err) { $("setupErr").hidden = false; $("setupErr").textContent = explain(err); }
   });
 
   /* keep the screen awake */
